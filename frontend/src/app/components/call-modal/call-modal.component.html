@@ -63,7 +63,11 @@
         <span class="call-drag-indicator" *ngIf="isFloating" title="Drag to reposition">⋮⋮</span>
         <span class="call-party-name">{{ activeCall.partnerName }}</span>
         <span class="call-status-badge">
-          {{ activeCall.status === 'calling' ? 'Calling…' : webrtcService.formatDuration(activeCall.durationSeconds) }}
+          {{
+            activeCall.status === 'calling'
+              ? 'Calling…'
+              : (activeCall.isIceConnected ? webrtcService.formatDuration(activeCall.durationSeconds) : 'Connecting…')
+          }}
         </span>
       </div>
 

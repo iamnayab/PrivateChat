@@ -374,7 +374,7 @@ function setupSocketIO(httpServer) {
       }
     });
 
-    socket.on("webrtc:ice-candidate", ({ toRole, candidate } = {}) => {
+    socket.on("webrtc:ice-candidate", ({ toRole, candidate, callId } = {}) => {
       const fromRole = socket.data.role;
       const targetRole = toRole || (fromRole === "he" ? "she" : "he");
       const targetSocketId = roomMembers.get(targetRole);
@@ -382,7 +382,24 @@ function setupSocketIO(httpServer) {
       if (targetSocketId && candidate) {
         io.to(targetSocketId).emit("webrtc:ice-candidate", {
           fromRole,
-          candidate
+          candidate,
+          callId
+        });
+      }
+    });
+
+    socket.on("webrtc:renegotiate", ({ toRole, sdp, type, callId } = {}) => {
+      const fromRole = socket.data.role;
+      const targetRole = toRole || (fromRole === "he" ? "she" : "he");
+      const targetSocketId = roomMembers.get(targetRole);
+
+      if (targetSocketId && sdp) {
+        console.log(`🔄 [WebRTC] Renegotiation (${type || "offer"}) from ${fromRole?.toUpperCase()} to ${targetRole.toUpperCase()}`);
+        io.to(targetSocketId).emit("webrtc:renegotiate", {
+          fromRole,
+          sdp,
+          type,
+          callId
         });
       }
     });

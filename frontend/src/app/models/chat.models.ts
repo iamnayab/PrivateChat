@@ -89,4 +89,5 @@ export interface ActiveCall {
   durationSeconds: number;
   isMuted: boolean;
   isVideoEnabled: boolean;
+  isIceConnected?: boolean;
 }

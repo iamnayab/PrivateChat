@@ -36,7 +36,8 @@ export class SocketService {
     callId: string;
   }>();
   public callAnswered$ = new Subject<{ fromRole: Role; answer: any; callId: string }>();
-  public iceCandidate$ = new Subject<{ fromRole: Role; candidate: any }>();
+  public iceCandidate$ = new Subject<{ fromRole: Role; candidate: any; callId?: string }>();
+  public renegotiate$ = new Subject<{ fromRole: Role; sdp: any; type: 'offer' | 'answer'; callId?: string }>();
   public callEnded$ = new Subject<{ fromRole: Role; reason: string }>();
   public callRejected$ = new Subject<{ fromRole: Role }>();
   public callFailed$ = new Subject<{ reason: string }>();
@@ -77,6 +78,7 @@ export class SocketService {
     this.socket.on('webrtc:incoming-call', (data: any) => this.incomingCall$.next(data));
     this.socket.on('webrtc:call-answered', (data: any) => this.callAnswered$.next(data));
     this.socket.on('webrtc:ice-candidate', (data: any) => this.iceCandidate$.next(data));
+    this.socket.on('webrtc:renegotiate', (data: any) => this.renegotiate$.next(data));
     this.socket.on('webrtc:call-ended', (data: any) => this.callEnded$.next(data));
     this.socket.on('webrtc:call-rejected', (data: any) => this.callRejected$.next(data));
     this.socket.on('webrtc:call-failed', (data: any) => this.callFailed$.next(data));
@@ -196,8 +198,12 @@ export class SocketService {
     this.socket.emit('webrtc:answer-call', payload);
   }
 
-  sendIceCandidate(payload: { toRole?: Role; candidate: any }): void {
+  sendIceCandidate(payload: { toRole?: Role; candidate: any; callId?: string }): void {
     this.socket.emit('webrtc:ice-candidate', payload);
+  }
+
+  sendRenegotiate(payload: { toRole?: Role; sdp: any; type: 'offer' | 'answer'; callId?: string }): void {
+    this.socket.emit('webrtc:renegotiate', payload);
   }
 
   endCall(payload: { toRole?: Role; reason?: string }): void {

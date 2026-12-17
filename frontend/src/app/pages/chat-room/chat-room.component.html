@@ -44,7 +44,7 @@
 
         @if (isMenuOpen) {
           <!-- Backdrop to close menu when clicking or touching outside -->
-          <div class="menu-backdrop" (click)="closeMenu()" (touchstart)="closeMenu()"></div>
+          <div class="menu-backdrop" (click)="closeMenu($event)" (touchstart)="onBackdropTouch($event)"></div>
 
           <!-- Dropdown Menu -->
           <div class="chat-menu-dropdown" role="menu">

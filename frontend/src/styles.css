@@ -363,6 +363,11 @@ app-root {
   transition: border-color 0.2s ease;
 }
 
+.shell.stage-chat .chat-card {
+  height: min(840px, calc(100vh - 20px));
+  height: min(840px, calc(100dvh - 20px));
+}
+
 .hidden {
   display: none !important;
 }

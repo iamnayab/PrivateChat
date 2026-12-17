@@ -1,7 +1,9 @@
 <main class="shell" [class.stage-chat]="currentStage === 'chat'">
-  <header class="topbar">
-    <div class="secure-pill"><span></span> End-to-End Encrypted</div>
-  </header>
+  @if (currentStage !== 'chat') {
+    <header class="topbar">
+      <div class="secure-pill"><span></span> End-to-End Encrypted</div>
+    </header>
+  }
 
   <!-- Stage 1: Room Unlock Screen -->
   @if (currentStage === 'unlock') {

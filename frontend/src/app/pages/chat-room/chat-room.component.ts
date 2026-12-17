@@ -1289,11 +1289,22 @@ export class ChatRoomComponent implements OnInit, OnDestroy {
   // 3-Dot Options Menu & Notification Toggles
   // -------------------------------------------------------------
   toggleMenu(event?: Event): void {
-    if (event) event.stopPropagation();
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     this.isMenuOpen = !this.isMenuOpen;
   }
 
-  closeMenu(): void {
+  onBackdropTouch(event: Event): void {
+    // Prevent delayed synthetic click from re-triggering underlying elements or menu button
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeMenu();
+  }
+
+  closeMenu(event?: Event): void {
+    if (event) event.stopPropagation();
     this.isMenuOpen = false;
   }
 

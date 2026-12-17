@@ -41,9 +41,8 @@ export class CallModalComponent implements OnInit, OnDestroy, AfterViewChecked {
   private startElemY = 0;
 
   private incomingOffer: any = null;
-  private attachedLocalStream: MediaStream | null = null;
-  private attachedRemoteStream: MediaStream | null = null;
-  private attachedRemoteAudioStream: MediaStream | null = null;
+  private attachedRemoteAudioTrackCount = 0;
+  private attachedRemoteVideoTrackCount = 0;
   private subs = new Subscription();
 
   constructor(
@@ -83,6 +82,10 @@ export class CallModalComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     this.subs.add(
       this.socketService.incomingCall$.subscribe((incoming) => {
+        const current = this.webrtcService.activeCall$.value;
+        if (current && current.status !== 'idle' && current.status !== 'ended' && current.callId !== incoming.callId) {
+          return;
+        }
         this.incomingOffer = incoming.offer;
         this.audioService.playRingChime();
         this.cdr.markForCheck();
@@ -180,62 +183,79 @@ export class CallModalComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.localVideoRef.nativeElement.srcObject = null;
         this.localVideoRef.nativeElement.muted = true;
       }
-      this.attachedLocalStream = null;
-      this.attachedRemoteStream = null;
-      this.attachedRemoteAudioStream = null;
+      this.attachedRemoteAudioTrackCount = 0;
+      this.attachedRemoteVideoTrackCount = 0;
       return;
     }
 
-    // 1. Dedicated remote audio playback:
-    // ONLY played via <audio #remoteAudioRef> when call is connected
+    // 1. Dedicated remote audio playback (attach once; avoid spamming .play() every CD cycle!)
     if (this.remoteAudioRef?.nativeElement) {
-      if (this.activeCall.status === 'connected' && remoteStream && remoteStream.getAudioTracks().length > 0) {
-        if (this.remoteAudioRef.nativeElement.srcObject !== remoteStream) {
-          this.remoteAudioRef.nativeElement.srcObject = remoteStream;
+      const audioEl = this.remoteAudioRef.nativeElement;
+      const audioTrackCount = remoteStream ? remoteStream.getAudioTracks().length : 0;
+      const shouldPlayAudio = this.activeCall.status === 'connected' && audioTrackCount > 0;
+
+      if (shouldPlayAudio && remoteStream) {
+        const needsAttach = audioEl.srcObject !== remoteStream;
+        const tracksAdded = audioTrackCount > this.attachedRemoteAudioTrackCount;
+        if (needsAttach) {
+          audioEl.srcObject = remoteStream;
         }
-        this.remoteAudioRef.nativeElement.muted = false;
-        this.remoteAudioRef.nativeElement.play().catch(e => console.warn('Remote audio autoplay:', e));
+        if (audioEl.muted) {
+          audioEl.muted = false;
+        }
+        if (needsAttach || tracksAdded || audioEl.paused) {
+          this.attachedRemoteAudioTrackCount = audioTrackCount;
+          audioEl.play().catch(e => console.warn('Remote audio autoplay:', e));
+        }
       } else {
-        this.remoteAudioRef.nativeElement.muted = true;
+        if (!audioEl.muted) {
+          audioEl.muted = true;
+        }
       }
     }
 
-    // 2. Local Video Feed:
-    // MUST BE PERMANENTLY MUTED with volume 0 to prevent hearing self voice return!
+    // 2. Local Video Feed (permanently muted to prevent self echo)
     if (this.localVideoRef?.nativeElement) {
-      this.localVideoRef.nativeElement.muted = true;
-      this.localVideoRef.nativeElement.volume = 0;
+      const localEl = this.localVideoRef.nativeElement;
+      localEl.muted = true;
+      localEl.volume = 0;
       if (localStream && localStream.getVideoTracks().length > 0) {
-        if (this.localVideoRef.nativeElement.srcObject !== localStream) {
-          this.localVideoRef.nativeElement.srcObject = localStream;
+        if (localEl.srcObject !== localStream) {
+          localEl.srcObject = localStream;
+          localEl.play().catch(e => console.warn('Local video play:', e));
         }
-        this.localVideoRef.nativeElement.play().catch(e => console.warn('Local video play:', e));
-      } else if (!localStream) {
-        this.localVideoRef.nativeElement.srcObject = null;
+      } else if (!localStream && localEl.srcObject !== null) {
+        localEl.srcObject = null;
       }
     }
 
-    // 3. Remote Video Feed:
-    // MUTED to avoid dual-playback because <audio #remoteAudioRef> already plays remote sound!
+    // 3. Remote Video Feed (muted so only remoteAudioRef plays audio)
     if (this.remoteVideoRef?.nativeElement) {
-      this.remoteVideoRef.nativeElement.muted = true;
-      this.remoteVideoRef.nativeElement.volume = 0;
-      if (this.activeCall.status === 'connected' && remoteStream && remoteStream.getVideoTracks().length > 0) {
-        if (this.remoteVideoRef.nativeElement.srcObject !== remoteStream) {
-          this.remoteVideoRef.nativeElement.srcObject = remoteStream;
+      const remoteVidEl = this.remoteVideoRef.nativeElement;
+      remoteVidEl.muted = true;
+      remoteVidEl.volume = 0;
+      const videoTrackCount = remoteStream ? remoteStream.getVideoTracks().length : 0;
+      if (this.activeCall.status === 'connected' && remoteStream && videoTrackCount > 0) {
+        const needsAttach = remoteVidEl.srcObject !== remoteStream;
+        const tracksAdded = videoTrackCount > this.attachedRemoteVideoTrackCount;
+        if (needsAttach) {
+          remoteVidEl.srcObject = remoteStream;
         }
-        this.remoteVideoRef.nativeElement.play().catch(e => console.warn('Remote video play:', e));
-      } else if (this.activeCall.status === 'calling') {
-        this.remoteVideoRef.nativeElement.srcObject = null;
+        if (needsAttach || tracksAdded || remoteVidEl.paused) {
+          this.attachedRemoteVideoTrackCount = videoTrackCount;
+          remoteVidEl.play().catch(e => console.warn('Remote video play:', e));
+        }
+      } else if (this.activeCall.status === 'calling' && remoteVidEl.srcObject !== null) {
+        remoteVidEl.srcObject = null;
+        this.attachedRemoteVideoTrackCount = 0;
       }
     }
   }
 
   acceptIncomingCall(): void {
-    if (this.incomingOffer) {
-      this.webrtcService.acceptCall(this.incomingOffer);
-      this.incomingOffer = null;
-    }
+    const offer = this.incomingOffer;
+    this.incomingOffer = null;
+    this.webrtcService.acceptCall(offer);
   }
 
   rejectIncomingCall(): void {
